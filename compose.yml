@@ -7,7 +7,7 @@ services:
     build:
       context: ./cntlm-gss
       args:
-        VERSION: ${ALPINE_VERSION:-3.23}
+        VERSION: ${ALPINE_VERSION:-3.22}
         APK_USE_HTTP: ${APK_USE_HTTP:-0}
         HTTP_PROXY: ${BUILD_PROXY:-}
         HTTPS_PROXY: ${BUILD_PROXY:-}

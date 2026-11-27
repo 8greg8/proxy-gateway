@@ -304,6 +304,19 @@ Developers: checks, tests and conventions are in [CONTRIBUTING.md](CONTRIBUTING.
 
 ---
 
+## Known issues
+
+| Issue | Status |
+|---|---|
+| **Alpine 3.23 and newer: Cntlm crashes under concurrent Kerberos requests.** Cntlm exits with `SIGSEGV` (exit code 139) and the container restarts, for example during `docker pull`. Alpine 3.23 builds `krb5` without its thread-safe `gethostbyname_r` (GCC 15 / C23), so worker threads race on musl's `gethostbyname` and corrupt the heap. Upstream: [alpine/aports#18185](https://gitlab.alpinelinux.org/alpine/aports/-/issues/18185). | Worked around in 0.1.1: the image is built on Alpine **3.22**. **Do not set `ALPINE_VERSION` to 3.23 or newer** until Alpine fixes `krb5`. Release 0.1.0 is built on 3.23 and is affected; upgrade to 0.1.1. |
+| Alpine 3.22 reaches end of life on a fixed date, so the pin is a stopgap. | Check the date at <https://alpinelinux.org/releases/>. Move on as soon as the `krb5` fix is released and `tests/test_cntlm.sh --mode cold` passes on the newer release. |
+| Other crash causes are not ruled out. In the field about 19% of crashes followed other log lines. | Watch the restart count (`docker inspect -f '{{.RestartCount}}' <container>`). If it keeps climbing on 3.22, open an issue with the container logs, without credentials or host names. |
+
+Evidence for the fix: a cold-ticket test with concurrent requests against a local KDC. On Alpine 3.23 it crashed in 4 of 12 runs.
+On Alpine 3.22 it passed 12 of 12, with about 18,000 requests per run and no errors. The crash is intermittent, so a pass is strong evidence, not a guarantee.
+
+---
+
 ## Acknowledgments and derivations
 
 This project stands on the work of others. Everything under `cntlm-gss/` is derived from the following, in this order:
@@ -349,7 +362,15 @@ Against <https://github.com/maksteel/cntlm-gss-docker> (details and dates in `cn
 
 ## Roadmap
 
-No fixed roadmap yet. Ideas and requests are welcome as issues or discussions.
+Planned, in this order. Ideas and requests are welcome as issues or discussions.
+
+1. **Move off the Alpine 3.22 pin.** Needs a fixed `krb5` in a newer Alpine release and a passing cold-ticket test
+   (`tests/test_cntlm.sh --mode cold`) on that release. The end of life of Alpine 3.22 sets the deadline.
+2. **Cntlm 0.94 (versat/cntlm 0.94.1) as an alternative build.** Developed on the side branch `test/versat-0.94.1`, which carries the
+   cold-ticket crash test and a versat build. On Alpine 3.22 the versat build passed the same test (6 of 6 runs). It is **not** part of any
+   release yet. It joins the next release after it is implemented in `cntlm-gss/`, tested against a real Kerberos setup, and its
+   GPL and attribution notes are written.
+3. **A CI check** that fails when the default `ALPINE_VERSION` moves past the tested release without a passing cold-ticket test.
 
 ---
 

@@ -100,7 +100,7 @@ Read these before you run the proxy on a shared machine.
   Further hardening (`cap_drop`, `read_only`) has not been tested with Kerberos and is not enabled.
 - **Cntlm 0.92.3 is unmaintained upstream** (last release 2012) and the Kerberos patch is a community patch. Treat the
   proxy as a convenience for a trusted workstation, not as an internet-facing service.
-- **Base image:** Alpine 3.23 by default. Alpine versions go end-of-life, so rebuild regularly with
+- **Base image:** Alpine 3.22 by default (3.23 and newer ship a krb5 that crashes under concurrent Kerberos requests). Alpine versions go end-of-life, so rebuild regularly with
   `docker compose build --no-cache --pull`, or override `ALPINE_VERSION` and test the build.
 - **`update-proxy` runs as root** and edits shared files. It parses `/etc/proxy.conf` (never executes it), accepts only
   host-name characters in the values, writes files atomically, and keeps a one-time backup
