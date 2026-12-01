@@ -3,7 +3,7 @@
 # /etc/proxy.conf - single source of truth for proxy settings (read by update-proxy)
 # One KEY=value per line. No spaces, quotes, backslashes, $ or backticks in values;
 # no line continuations (the file is parsed, never sourced). No passwords here:
-# the AD password is data/secrets/ad_pass, used only by the cntlm container.
+# the Kerberos keytab is data/secrets/ad.keytab, used only by the cntlm container.
 PROXY_ENABLED=true
 # where cntlm listens on the host (the compose file binds 127.0.0.1:PROXY_PORT)
 PROXY_HOST=127.0.0.1

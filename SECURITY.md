@@ -89,9 +89,10 @@ Read these before you run the proxy on a shared machine.
   authenticate its clients. The port is published on `127.0.0.1` only, but every container on the `cntlm-net` network can
   also use it. Attach only containers you trust, and consider `Allow`/`Deny` rules in `data/conf/cntlm.conf`.
   Never publish the port on another interface.
-- **The password is stored in clear text** in `data/secrets/ad_pass` (mode `0600`), because the container needs it to
-  create a Kerberos keytab. It is mounted read-only and never copied into the image. Protect the host account and its backups,
-  and use a dedicated account where your organisation allows it.
+- **The keytab is a credential.** No password is stored: `data/secrets/ad.keytab` (mode `0600`) holds Kerberos keys
+  derived from it, made once on the host by `./scripts/make-keytab`. It cannot be turned back into the password, but
+  whoever reads it can get tickets as you until the password changes. It is mounted read-only and never copied into the
+  image. Protect the host account and its backups, and use a dedicated account where your organisation allows it.
 - **A trusted root CA affects everything in the image.** `./scripts/setup` fetches the certificate from the network, so the
   choice is trust-on-first-use. Compare the SHA-256 fingerprint with the one your IT department publishes before you
   confirm. A wrong certificate lets whoever controls it intercept the image build. The certificate is written to the

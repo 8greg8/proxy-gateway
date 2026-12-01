@@ -17,7 +17,7 @@ create() { # <template> <target> <mode>: never overwrites an existing file
 create .env.example .env 0600
 create config/cntlm.conf.example data/conf/cntlm.conf 0644
 create config/krb5.conf.example data/conf/krb5.conf 0644
-[[ -e data/secrets/ad_pass ]] || install -D -m 0600 /dev/null data/secrets/ad_pass
+mkdir -p data/secrets
 
 if [[ $make_net -eq 1 ]] && command -v docker >/dev/null 2>&1; then
   docker network inspect cntlm-net >/dev/null 2>&1 || docker network create cntlm-net >/dev/null
@@ -27,7 +27,7 @@ cat <<'MSG'
 
 Next steps:
   1. Edit .env (AD_USER), data/conf/cntlm.conf (parent proxies) and data/conf/krb5.conf (realm, KDCs).
-  2. Put the password into data/secrets/ad_pass (keep mode 0600).
+  2. Create the Kerberos keytab: ./scripts/make-keytab (asks for the password once, stores only the keytab).
   3. If your network uses its own root CA, copy the .crt file into cntlm-gss/certs/ before building.
   4. docker compose up -d --build
   5. sudo install -m 0644 etc/proxy.conf.example /etc/proxy.conf, edit it, then: sudo ./scripts/update-proxy --dry-run

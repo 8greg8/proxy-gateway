@@ -2,33 +2,25 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 set -e
 
-# Paths
-SECRETS_DIR="/data/secrets"
-KEYTAB="/etc/$AD_USER.keytab"
+# The keytab is created on the host by ./scripts/make-keytab and mounted read-only; no password is read here.
+KEYTAB="${KRB5_KTNAME:-/data/secrets/ad.keytab}"
+KEYTAB="${KEYTAB#FILE:}"
 
-# Get user and password
-# Create keytab
-echo "***"
-echo "Creating keytab"
-{
-    echo "addent -password -p ${AD_USER} -k 1 -e aes256-sha1"
-    sleep 1
-    echo "$(cat "${SECRETS_DIR}/ad_pass")"
-    sleep 1
-    echo "wkt ${KEYTAB}"
-} | ktutil
-echo "***"
-echo ""
+if [ ! -s "$KEYTAB" ] || [ ! -r "$KEYTAB" ]; then
+    echo "No readable keytab at $KEYTAB." >&2
+    echo "Create it on the host with ./scripts/make-keytab (or ./scripts/setup), then restart the container." >&2
+    exit 1
+fi
 
 # kinit
 echo "***"
-echo "Executing kinit"
-kinit -kt $KEYTAB $AD_USER
+echo "Executing kinit with keytab $KEYTAB"
+kinit -k -t "$KEYTAB" "$AD_USER"
 klist
 echo "***"
 echo ""
 
-# Run cron job to renew TGT every 5 hours
+# Run cron job to get a fresh TGT every 5 hours
 echo "***"
 echo "Starting cron jobs"
 crond

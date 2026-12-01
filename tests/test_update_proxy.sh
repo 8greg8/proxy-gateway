@@ -19,7 +19,7 @@ run() { "$UP" "$@" >"$ROOT/out.txt" 2>"$ROOT/err.txt"; }
 new_root
 printf 'PATH="/usr/bin:/bin"\nHTTP_PROXY=http://old:1\nDOCKER_PROXY=http://old:1\n' > "$ROOT/etc/environment"
 printf '[user]\n\tname = keep\n' > "$ROOT/etc/gitconfig"
-SECRET="s3cret-$$"; mkdir -p "$ROOT/data/secrets"; echo "$SECRET" > "$ROOT/data/secrets/ad_pass"
+SECRET="s3cret-$$"; mkdir -p "$ROOT/data/secrets"; echo "$SECRET" > "$ROOT/data/secrets/ad.keytab"
 
 run; t "apply succeeds" '[[ $? -eq 0 ]]'
 t "profile.d written" 'grep -q "http://127.0.0.1:3128" "$ROOT/etc/profile.d/proxy.sh"'

@@ -98,6 +98,7 @@ COPY conf/ /etc/
 ENV CNTLM_CONFIG=/etc/cntlm.conf \
     KRB5_CONFIG=/etc/krb5.conf \
     KRB5CCNAME=/tmp/krb5cc_1000 \
+    KRB5_KTNAME=/data/secrets/ad.keytab \
     AD_USER=aduser
 
 # Bind to this volume if custom config is needed
@@ -109,7 +110,7 @@ VOLUME ${EXT_DATA}
 COPY scripts/ /
 RUN chmod +x /docker-entrypoint.sh /renew_ticket.sh
 
-# Add cron job to renew ticket every 5 hours
+# Add cron job to get a fresh ticket from the keytab every 5 hours
 RUN echo "0 */5 * * * /renew_ticket.sh" >> /var/spool/cron/crontabs/root
 
 EXPOSE 3128

@@ -2,7 +2,7 @@
 # Cntlm configuration for proxy-gateway. Copy to data/conf/cntlm.conf (scripts/init does this).
 # Values are parsed literally: do not quote, do not escape spaces.
 # Authentication is Kerberos (cntlm -a gss); the password is NOT stored here,
-# it lives in data/secrets/ad_pass and is read by the container entrypoint.
+# it is never stored: the container gets tickets from the keytab data/secrets/ad.keytab.
 #
 
 # List of parent proxies, one per line: <host>:<port>

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `./scripts/make-keytab`: creates `data/secrets/ad.keytab` from a hidden password prompt (or imports a keytab made with `ktpass`) and checks it with `kinit`. It uses `ktutil` on the host, or the proxy image when the host has none.
+
+### Changed
+
+- No plain text password is stored any more. The container gets its tickets from the mounted keytab `data/secrets/ad.keytab` instead of building one from `data/secrets/ad_pass` at every start. `./scripts/setup` creates the keytab, and converts and deletes an existing `ad_pass` once.
+- The ticket job gets a fresh ticket from the keytab every five hours instead of `kinit -R`, which failed once the renewable lifetime ran out.
+- `SETUP_PASSWORD_FILE` is turned into the keytab and no longer copied; `SETUP_KEYTAB` installs an existing keytab.
+
 ## [0.1.1] - 2026-11-27
 
 ### Fixed
