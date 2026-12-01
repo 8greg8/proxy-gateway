@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-27
+
+### Fixed
+
+- Cntlm crashed with `SIGSEGV` (exit code 139) under concurrent Kerberos requests, for example `docker pull`. Alpine 3.23 builds `krb5`
+  without its thread-safe `gethostbyname_r`, so worker threads race on musl's `gethostbyname` and corrupt the heap.
+  The default Alpine base image is back to 3.22 (`ALPINE_VERSION`). A cold-ticket test with concurrent requests crashed 4 of 12 runs
+  on 3.23 and 0 of 12 on 3.22. See Known issues in the README.
+
 ## [0.1.0] - 2026-11-25
 
 First public state of the monorepo. It combines the former `cntlm-gss` fork and a private deployment setup.
@@ -52,5 +61,6 @@ not releases of this project (releases are the tags that start with `v`):
 | `cntlm-gss-v2.3` | Image version 2.3 of the former fork |
 | `cntlm-gss-v3.0.0` | Image version 3.0.0 of the former fork |
 
-[Unreleased]: https://github.com/8greg8/proxy-gateway/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/8greg8/proxy-gateway/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/8greg8/proxy-gateway/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/8greg8/proxy-gateway/releases/tag/v0.1.0

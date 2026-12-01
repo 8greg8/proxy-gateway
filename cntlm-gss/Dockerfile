@@ -8,7 +8,10 @@
 # -------------------------------
 ARG BUILD_ARCH="amd64"
 # FROM alpine:latest returns X509: Certificate Signed by Unknown Authority
-ARG VERSION=3.23 
+# Keep at 3.22: Alpine 3.23 builds krb5 without its thread-safe gethostbyname_r (GCC 15 / C23),
+# which makes concurrent Kerberos requests crash musl (alpine/aports#18185). Move to a newer
+# release only after a fix and a run of tests/test_cntlm.sh --mode cold.
+ARG VERSION=3.22
 
 FROM alpine:$VERSION
 
