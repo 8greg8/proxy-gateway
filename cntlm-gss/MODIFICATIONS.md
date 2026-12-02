@@ -24,7 +24,7 @@ identical to the one here) is missing.
 
 | File | When | Change |
 |---|---|---|
-| `Dockerfile` | 2023-04-26 to 2025-12-05, 2026-11-25 | Rewritten for a small Alpine-based image, Cntlm built with Kerberos, keytab creation and ticket renewal, `conf/` and `certs/` copied in. On 2026-11-25 the switch of the Alpine package repositories to HTTP was made opt-in (`APK_USE_HTTP=1`), the custom certificates are added to the trust store before the first `apk` call, the default Alpine version is 3.23 (was 3.17, end of life), and the ticket renewal cron job runs at minute 0 of every fifth hour (the schedule `* */5 * * *` ran it every minute during those hours). The default Alpine version was later set back to 3.22 because the krb5 package of Alpine 3.23 makes concurrent Kerberos requests crash |
+| `Dockerfile` | 2023-04-26 to 2025-12-05, 2026-11-25, 2026-12-01 | Rewritten for a small Alpine-based image, Cntlm built with Kerberos, keytab creation and ticket renewal, `conf/` and `certs/` copied in. On 2026-11-25 the switch of the Alpine package repositories to HTTP was made opt-in (`APK_USE_HTTP=1`), the custom certificates are added to the trust store before the first `apk` call, the default Alpine version is 3.23 (was 3.17, end of life), and the ticket renewal cron job runs at minute 0 of every fifth hour (the schedule `* */5 * * *` ran it every minute during those hours). On 2026-12-01 `KRB5_KTNAME` points to the mounted keytab `/data/secrets/ad.keytab`. The default Alpine version was later set back to 3.22 because the krb5 package of Alpine 3.23 makes concurrent Kerberos requests crash |
 | `README.md` | 2023-04-26 to 2023-05-22, 2026-11-25 | Adapted; on 2026-11-25 a note pointing to the root README was added |
 | `.gitignore` | 2023-04-26 to 2023-05-22 | Ignore local configs, logs, certificates and archives |
 
@@ -32,8 +32,8 @@ identical to the one here) is missing.
 
 | File | When | Purpose |
 |---|---|---|
-| `scripts/docker-entrypoint.sh` | 2025-12-05 | Create a keytab from the mounted password file, `kinit`, start the renewal cron job and Cntlm |
-| `scripts/renew_ticket.sh` | 2025-12-05 | Renew the Kerberos ticket from the keytab |
+| `scripts/docker-entrypoint.sh` | 2025-12-05, 2026-12-01 | Create a keytab from the mounted password file, `kinit`, start the renewal cron job and Cntlm. On 2026-12-01 the keytab is no longer created here: it is made on the host (`scripts/make-keytab`) and mounted, so no password reaches the container |
+| `scripts/renew_ticket.sh` | 2025-12-05, 2026-12-01 | Renew the Kerberos ticket from the keytab. On 2026-12-01 `kinit -R` was replaced by a fresh `kinit` from the keytab, which keeps working past the renewable lifetime |
 | `tools/build.sh`, `tools/export.sh`, `tools/install.sh` | 2025-12-05 | Build, export and install the image |
 | `conf/.gitkeep` | 2026-11-25 | Keeps the directory that the Dockerfile copies into the image |
 

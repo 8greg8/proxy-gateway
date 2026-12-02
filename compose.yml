@@ -21,6 +21,7 @@ services:
       - CNTLM_CONFIG=${CNTLM_CONFIG:-/data/conf/cntlm.conf}
       - KRB5_CONFIG=${KRB5_CONFIG:-/data/conf/krb5.conf}
       - KRB5CCNAME=${KRB5CCNAME:-/tmp/krb5cc_1000}
+      - KRB5_KTNAME=/data/secrets/ad.keytab
     ports:
       # host access only; other containers reach cntlm by name on the cntlm-net network
       - "127.0.0.1:${PROXY_PORT:-3128}:3128"
@@ -31,7 +32,7 @@ services:
     volumes:
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
-      # password file (data/secrets/ad_pass), configs (data/conf/*)
+      # keytab (data/secrets/ad.keytab, made by scripts/make-keytab), configs (data/conf/*)
       - ./data/secrets:/data/secrets:ro
       - ./data/conf:/data/conf:ro
 

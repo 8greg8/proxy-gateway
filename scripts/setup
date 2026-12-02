@@ -3,7 +3,7 @@
 # Copyright 2025 Gregor Koporec
 #
 # One command, three steps:
-#   1. your account    Active Directory user name, password and Kerberos realm
+#   1. your account    Active Directory user name and Kerberos realm; the password becomes a keytab
 #   2. your proxy      parent proxy, hosts that bypass it, host settings (/etc/proxy.conf)
 #   3. your root CA    fetch the certificate chain of a TLS-inspected site (needs openssl)
 # Re-run it any time; existing answers are offered as defaults and nothing is overwritten silently.
@@ -13,7 +13,7 @@
 #   --skip-ca    do not fetch a certificate
 #   --skip-host  do not write /etc/proxy.conf (no sudo needed)
 # Non-interactive values: SETUP_AD_USER SETUP_REALM SETUP_PARENT_PROXY SETUP_NO_PROXY
-#   SETUP_CA_HOST SETUP_CA_YES=1; the password is read from SETUP_PASSWORD_FILE if set.
+#   SETUP_CA_HOST SETUP_CA_YES=1; the keytab is made from SETUP_PASSWORD_FILE or copied from SETUP_KEYTAB.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -68,20 +68,27 @@ if [[ "$REALM" != "$cur_realm" ]]; then
       config/krb5.conf.example >data/conf/krb5.conf
 fi
 
-pw_file=data/secrets/ad_pass
-if [[ -n "${SETUP_PASSWORD_FILE:-}" ]]; then
-  install -m 0600 "$SETUP_PASSWORD_FILE" "$pw_file"
-elif [[ -s $pw_file && $YES -eq 1 ]]; then
-  : # keep the stored password
-elif [[ $YES -eq 0 ]]; then
-  if [[ -s $pw_file ]]; then read -r -p "Password already stored. Replace it? [y/N]: " r; [[ "$r" =~ ^[Yy] ]] || r=n; else r=y; fi
-  if [[ "$r" =~ ^[Yy] ]]; then
-    read -rs -p "Active Directory password (input is hidden): " pw; echo
-    [[ -n "$pw" ]] || { echo "empty password" >&2; exit 2; }
-    ( umask 077; printf '%s\n' "$pw" >"$pw_file" ); unset pw
+pw_file=data/secrets/ad_pass keytab=data/secrets/ad.keytab
+nokt() { echo "WARNING: no keytab yet. Run ./scripts/make-keytab before starting the container." >&2; }
+if [[ -n "${SETUP_KEYTAB:-}" ]]; then
+  ./scripts/make-keytab --import "$SETUP_KEYTAB"
+elif [[ -n "${SETUP_PASSWORD_FILE:-}" ]]; then
+  ./scripts/make-keytab --password-file "$SETUP_PASSWORD_FILE" || nokt
+elif [[ -s $pw_file ]]; then
+  # older versions stored the password in clear text; turn it into a keytab and delete it
+  echo "Converting the stored password ($pw_file) into a keytab; the password file is deleted afterwards."
+  if ./scripts/make-keytab --password-file "$pw_file"; then
+    if command -v shred >/dev/null; then shred -u "$pw_file"; else rm -f "$pw_file"; fi
+  else
+    nokt
   fi
+elif [[ -s $keytab && $YES -eq 1 ]]; then
+  : # keep the keytab
+elif [[ $YES -eq 0 ]]; then
+  if [[ -s $keytab ]]; then read -r -p "Keytab already present. Replace it (for example after a password change)? [y/N]: " r; [[ "$r" =~ ^[Yy] ]] || r=n; else r=y; fi
+  if [[ "$r" =~ ^[Yy] ]]; then ./scripts/make-keytab || nokt; fi
 fi
-chmod 600 "$pw_file"
+[[ -e $pw_file && ! -s $pw_file ]] && rm -f "$pw_file"   # empty placeholder from older versions of init
 
 # ---------------------------------------------------------------- 2. proxy
 say "Step 2/3: your proxy"

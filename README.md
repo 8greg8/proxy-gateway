@@ -28,8 +28,8 @@ through the corporate proxy without a password in any of them.
 
 ### With it
 
-- ✅ One local proxy (`http://localhost:3128`) that signs in for your tools using a Kerberos ticket, renewed automatically every five hours.
-- ✅ The password lives in exactly one file, `data/secrets/ad_pass` (mode `0600`), mounted read-only into one container. No tool ever sees it.
+- ✅ One local proxy (`http://localhost:3128`) that signs in for your tools using a Kerberos ticket, refreshed automatically every five hours.
+- ✅ No password is stored anywhere: it is typed once and turned into a Kerberos keytab, `data/secrets/ad.keytab` (mode `0600`), mounted read-only into one container. No tool ever sees it.
 - ✅ One file, `/etc/proxy.conf`, is the single source of truth. `update-proxy` derives shell, `apt`, Docker daemon and `git` settings from it, with `--dry-run`, `--check` and `--off`.
 - ✅ Kerberos out of the box: Cntlm 0.92.3 with the GSSAPI patch, built from source in a small Alpine image.
 - ✅ `./scripts/setup` asks three groups of questions (account, proxy, root CA) and fetches and verifies the root certificate for you.
@@ -59,7 +59,7 @@ and keep the machine's proxy settings consistent.
 
 | Feature | Detail |
 |---|---|
-| Authentication | Kerberos (GSSAPI); the container turns `data/secrets/ad_pass` into a ticket and renews it every five hours |
+| Authentication | Kerberos (GSSAPI); the container gets a ticket from the keytab `data/secrets/ad.keytab` and a fresh one every five hours |
 | Network | Port bound to `127.0.0.1`; other containers join the `cntlm-net` network and use `http://cntlm:3128` |
 | Configuration | `data/conf/cntlm.conf` (parent proxies, bypass list), `data/conf/krb5.conf` (realm), all read-only |
 | TLS inspection | Corporate root certificates in `cntlm-gss/certs/` are trusted during the image build |
@@ -68,14 +68,14 @@ and keep the machine's proxy settings consistent.
 
 | Step | Does |
 |---|---|
-| 1. Account | Active Directory user, Kerberos realm, hidden password prompt |
+| 1. Account | Active Directory user, Kerberos realm, hidden password prompt that creates a keytab (the password is not stored) |
 | 2. Proxy | Corporate proxy, bypass list and, if needed, a proxy for the image build, then writes and applies `/etc/proxy.conf` |
 | 3. Root CA | Fetches a certificate chain with `openssl`, shows fingerprints, saves the root after your confirmation |
 
 ### Host settings: `./scripts/update-proxy`
 
 Writes `/etc/profile.d/proxy.sh`, a managed block in `/etc/environment`, the `apt` configuration, a Docker daemon
-drop-in and `/etc/gitconfig` from `/etc/proxy.conf`. It never reads the password file and never touches
+drop-in and `/etc/gitconfig` from `/etc/proxy.conf`. It never reads the keytab and never touches
 `~/.docker/config.json`. Details are in [Host settings](#host-settings-etcproxyconf-and-update-proxy).
 
 ---
@@ -108,8 +108,8 @@ proxy-gateway/
 Two ways, like most projects: install a **release** (a prebuilt image, nothing to compile), or build **from source**.
 Both use the same `./scripts/setup` and the same configuration.
 
-**You need:** Linux with Docker and Docker Compose, `bash`, `openssl`, `sudo`, and your Active Directory account name
-and password. Replace `0.1.0` below with the release you want ([releases](https://github.com/8greg8/proxy-gateway/releases)).
+**You need:** Linux with Docker and Docker Compose, `bash`, `openssl`, `sudo`, the Kerberos client tools (`ktutil`, `kinit`:
+package `krb5-user`, `krb5-workstation` or `krb5`), and your Active Directory account name and password. Replace `0.1.0` below with the release you want ([releases](https://github.com/8greg8/proxy-gateway/releases)).
 
 ### Option 1: Release install (recommended)
 
@@ -160,7 +160,7 @@ To update, check out the new tag and run `docker compose pull && docker compose 
 
 | Step | Question | What the script does with it |
 |---|---|---|
-| **1. Account** | Active Directory user name, Kerberos realm (for example `EXAMPLE.COM`), password (typed hidden) | Writes `.env`, `data/conf/krb5.conf` (domain controllers found through DNS) and `data/secrets/ad_pass` (mode `0600`) |
+| **1. Account** | Active Directory user name, Kerberos realm (for example `EXAMPLE.COM`), password (typed hidden) | Writes `.env`, `data/conf/krb5.conf` (domain controllers found through DNS) and the keytab `data/secrets/ad.keytab` (mode `0600`, through `./scripts/make-keytab`) |
 | **2. Proxy** | Corporate proxy `host:port` (several: comma separated), hosts that bypass the proxy (one list: names, `.domain` suffixes, IPs and CIDR ranges; it is translated to Cntlm wildcards for you) | Writes `data/conf/cntlm.conf`, then `/etc/proxy.conf`, then applies it to this machine with `sudo ./scripts/update-proxy` |
 | **3. Root CA** | Any HTTPS site you reach through the proxy (empty = skip) | Fetches its certificate chain with `openssl s_client`, shows subject, issuer and SHA-256 of each certificate, and after your confirmation saves the root to `cntlm-gss/certs/<site>.crt` |
 
@@ -169,9 +169,14 @@ Notes:
 - Step 3 is only needed when your network inspects TLS, which shows up as `certificate verify failed` during the image
   build. The fetch trusts whatever the network presents the first time: compare the fingerprint with the one your IT
   department publishes. If the proxy does not send the root, the script takes it from this machine's trust store.
-- Re-run `./scripts/setup` any time. It offers the current values as defaults and asks before replacing the password.
-- The password never leaves `data/secrets/ad_pass`. It is mounted read-only into the container, which turns it into a
-  Kerberos ticket and renews it every five hours.
+- Re-run `./scripts/setup` any time. It offers the current values as defaults and asks before replacing the keytab.
+- The password is never written to disk. `./scripts/make-keytab` hands it to `ktutil`, which stores only the derived
+  Kerberos keys in `data/secrets/ad.keytab`. The keytab is mounted read-only into the container, which gets a ticket
+  from it and a fresh one every five hours. Treat the keytab like a password: whoever reads it can get tickets as you.
+- Without `ktutil` on the host, `./scripts/make-keytab` uses the proxy image instead: pull or build it, then run
+  `./scripts/make-keytab`. A keytab from your AD admin (`ktpass`) is installed with `./scripts/make-keytab --import FILE`.
+- Upgrading from a version that stored `data/secrets/ad_pass`: run `./scripts/setup` once. It converts the password file
+  into a keytab and deletes it.
 
 ### `./scripts/setup` options
 
@@ -181,7 +186,9 @@ Notes:
 | `--skip-host` | Do not write `/etc/proxy.conf` (no `sudo` needed) |
 | `--skip-ca` | Do not fetch a certificate |
 | `SETUP_AD_USER`, `SETUP_REALM`, `SETUP_PARENT_PROXY`, `SETUP_NO_PROXY_LIST`, `SETUP_CA_HOST`, `SETUP_CA_YES=1` | Answers for unattended runs |
-| `SETUP_PASSWORD_FILE` | A file whose content becomes `data/secrets/ad_pass` |
+| `SETUP_PASSWORD_FILE` | A file with the password; it is turned into the keytab and not copied |
+| `SETUP_KEYTAB` | An existing keytab to install as `data/secrets/ad.keytab` |
+| `./scripts/make-keytab` | Only (re)creates the keytab; options `--password-file FILE`, `--import FILE`, `--no-verify` |
 | `./scripts/init` | Only creates the per-host files from the templates; `setup` calls it for you |
 
 ---
@@ -263,7 +270,7 @@ One `KEY=value` per line, no spaces, quotes or `$` in values, comments on their 
 | `/etc/systemd/system/docker.service.d/http-proxy.conf` | The Docker daemon pulls images through the proxy |
 | `/etc/gitconfig` | `git` uses the proxy (`http.proxy`, `https.proxy`) |
 
-It never reads the password file and never touches `~/.docker/config.json` (your registry logins). Before it first edits
+It never reads the keytab and never touches `~/.docker/config.json` (your registry logins). Before it first edits
 `/etc/environment` or `/etc/gitconfig` it saves a copy next to the file as `*.update-proxy.bak`. Note that it removes
 `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and `DOCKER_PROXY` lines from `/etc/environment`, also ones you wrote by hand.
 
@@ -292,9 +299,9 @@ sudo systemctl enable update-proxy
 | Image build: `certificate verify failed` | The network inspects TLS. Run `./scripts/setup` and answer step 3 (or copy the root certificate as `.crt` into `cntlm-gss/certs/`), then `docker compose build --no-cache` |
 | `docker compose pull` or the image build: `DNS: transient error`, `could not connect to server` or `temporary error` | No network path to the internet yet. See [Bootstrap](#bootstrap-the-first-image-on-a-restricted-network); the release image file avoids it |
 | Image build only works over plain HTTP | Last resort for broken TLS: `APK_USE_HTTP=1` in `.env`. Prefer fixing step 3 |
-| Container exits at start, `kinit` fails | Wrong user, realm or password. Check `.env`, `data/conf/krb5.conf`, `data/secrets/ad_pass`; `docker compose logs cntlm` shows the error. Realm names are upper case |
+| Container exits at start, `kinit` fails | Missing keytab, or wrong user, realm or password. Check `.env` and `data/conf/krb5.conf`, then run `./scripts/make-keytab`; `docker compose logs cntlm` shows the error. Realm names are upper case |
 | `407 Proxy Authentication Required` through the proxy | The ticket is missing or expired, or the parent proxy needs another method. Restart (`docker compose restart cntlm`), then check `Proxy` in `data/conf/cntlm.conf` |
-| Password changed | Put the new one in `data/secrets/ad_pass` (or re-run `./scripts/setup`), then `docker compose restart cntlm` |
+| Password changed | The keytab is no longer valid: run `./scripts/make-keytab`, then `docker compose restart cntlm` |
 | Port 3128 already in use | Set `PROXY_PORT` in `.env` and `PROXY_PORT` in `/etc/proxy.conf` to the same value, then `docker compose up -d` and `sudo ./scripts/update-proxy` |
 | Docker pulls ignore the proxy | Run `sudo ./scripts/update-proxy --apply-services` once so the daemon picks up its drop-in |
 | A site must not use the proxy | Add it to the bypass list in `data/conf/cntlm.conf` (`NoProxy`) and to `NO_PROXY` in `/etc/proxy.conf`, then restart and re-apply |

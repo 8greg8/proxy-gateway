@@ -12,7 +12,7 @@
 #
 # Environment: ROOT (default empty) prefixes every system path, for tests in a sandbox.
 #              PROXY_CONF overrides the config path.
-# The script never reads or writes credentials: the AD password lives in data/secrets/ad_pass
+# The script never reads or writes credentials: the Kerberos keytab lives in data/secrets/ad.keytab
 # and is used only by the cntlm container. ~/.docker/config.json (registry logins) is not touched.
 set -euo pipefail
 

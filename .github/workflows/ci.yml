@@ -31,6 +31,9 @@ jobs:
       - name: update-proxy tests
         run: tests/test_update_proxy.sh
 
+      - name: make-keytab tests
+        run: tests/test_make_keytab.sh
+
       - name: License headers
         run: scripts/check-license-headers.sh
 

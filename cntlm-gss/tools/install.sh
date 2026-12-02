@@ -72,4 +72,4 @@ copy_file_or_dir "$DOCKER_SRC" "$TARGET_DIR/docker-compose.yml"
 copy_file_or_dir "$ENV_SRC" "$TARGET_DIR/.env"
 
 echo "✅ Done! cntlm-gss has been set up in '$TARGET_DIR'"
-echo "👉 Next steps: adjust .env, data/secrets/ad_pass, and start with `docker compose up -d` ."
+echo "👉 Next steps: adjust .env, create data/secrets/ad.keytab (scripts/make-keytab), and start with \`docker compose up -d\` ."
