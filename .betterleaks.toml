@@ -27,8 +27,4 @@ paths = [
   # C test client of the cold-ticket test (side branch test/versat-0.94.1): variable names such as token_length, no credentials
   '''^tests/cntlm/test_gss\.c$''',
 ]
-regexes = [
-  '''/data/secrets''',
-  '''SECRETS_DIR=''',
-  '''SECRET="s3cret-''',
-]
+regexes = ['''/data/secrets''', '''SECRETS_DIR=''', '''^s3cret-\$\$$''']
